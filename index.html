@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RISC-V state viewer</title>
+<meta name="claude:search" content="A read-only record of an RV32I five-stage pipelined RISC-V core going from RTL to GDS on SkyWater 130. It shows how far the flow got, the synthesis cell counts, the tool errors that stopped it, each RTL edit and its re-verification, and the test scoreboard state by state. Styled like a layout viewer and a lab manual: dark canvas, layer colours, Times-style serif.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400&family=Arimo:wght@400;600&family=Cousine:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#ececec);--ink2:light-dark(#444,#b9b9b9);--mute:light-dark(#6d6d6d,#8f8f8f);
+--rule:light-dark(#dedede,#2c2c2c);--sunk:light-dark(#f4f4f2,#1b1b1b);
+--canvas:#0b0b0d;--cink:#ececec;--cmute:#9a9a9a;
+--diff:#3fa66a;--poly:#d0573b;--li1:#8d6bd0;--met1:#4b83d6;--met2:#c9559f;--met3:#2fb1c2;--met4:#d9a03a;--met5:#b3a463;
+--pass:light-dark(#2f8a56,#5cc488);--find:light-dark(#b8452f,#e8826b);--inv:light-dark(#8a8a8a,#8a8a8a);
+--serif:"Tinos","Liberation Serif","Times New Roman",serif;--sans:"Arimo","Liberation Sans",Arial,sans-serif;--mono:"Cousine","Liberation Mono",monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--sans);overflow-x:clip}
+html{scroll-padding-top:20px}
+a{color:inherit}
+.w{max-width:1180px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.08;margin:0}
+h2{font-size:34px;margin-bottom:6px}
+h3{font-size:22px}
+.lead{color:var(--ink2);max-width:68ch;margin:0 0 26px}
+code,.m{font-family:var(--mono);font-size:.9em}
+section{padding:64px 0;border-top:1px solid var(--rule)}
+pre,.scroll{overflow-x:auto}
+
+/* hero: the layout-viewer canvas */
+.hero{background:var(--canvas);color:var(--cink);padding:40px 0 46px}
+.hero .top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--cmute);margin-bottom:34px}
+.hero h1{font-size:clamp(34px,5vw,52px);max-width:16ch}
+.hero .sub{font-family:var(--serif);font-size:21px;color:#cfcfcf;margin:14px 0 0;max-width:60ch}
+.stack{display:grid;gap:5px;margin:38px 0 10px}
+.lay{display:grid;grid-template-columns:150px minmax(0,1fr) 120px;gap:14px;align-items:center;font-size:14px}
+.lay .nm{color:#d6d6d6}
+.lay .ly{font-family:var(--mono);font-size:12px;color:var(--cmute);text-align:right}
+.trk{height:22px;position:relative;background:repeating-linear-gradient(135deg,#1d1d21 0 6px,#141417 6px 12px);border-radius:2px;overflow:hidden}
+.trk i{position:absolute;inset:0;background:var(--c)}
+.trk.stop i{background:repeating-linear-gradient(135deg,var(--c) 0 6px,transparent 6px 12px)}
+.trk.todo i{display:none}
+.trk b{position:absolute;right:8px;top:2px;font:700 11.5px var(--mono);color:#0b0b0d}
+.trk.stop b,.trk.todo b{color:#e6e6e6;font-weight:400;background:#0b0b0d;padding:0 6px;top:1px;line-height:20px}
+.note{font-size:13px;color:var(--cmute);margin-top:12px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:38px;border-top:1px solid #2a2a2e}
+.fig{padding:20px 18px 0 0}
+.fig .v{font-family:var(--serif);font-size:40px;line-height:1;color:#fff}
+.fig .v small{font-size:20px;color:#cfcfcf}
+.fig .fk{font-size:14px;color:#cfcfcf;margin-top:8px}
+.fig .s{font-size:12.5px;color:var(--cmute);margin-top:4px}
+
+/* bars */
+.bars{display:grid;gap:12px;max-width:900px}
+.bar{display:grid;grid-template-columns:170px minmax(0,1fr) 90px;gap:14px;align-items:center}
+.bar .n{font-family:var(--mono);font-size:14px}
+.bar .n span{display:block;font-family:var(--sans);font-size:12.5px;color:var(--mute)}
+.bar .t{height:26px;background:var(--sunk)}
+.bar .t i{display:block;height:100%;background:var(--c)}
+.bar .v{font-family:var(--mono);text-align:right}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px;align-items:start}
+.quote{border-left:3px solid var(--find);padding:4px 0 4px 16px;font-family:var(--mono);font-size:14px;color:var(--ink2);margin:12px 0}
+
+/* chapters */
+.chap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px;padding:34px 0;border-top:1px solid var(--rule)}
+.chap:first-of-type{border-top:0}
+.chap .no{font-family:var(--serif);font-size:15px;color:var(--mute)}
+.chap h3{margin:4px 0 8px}
+.chap .msg{font-family:var(--mono);font-size:13px;color:var(--find);overflow-wrap:anywhere}
+.st{display:grid;grid-template-columns:62px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px dashed var(--rule)}
+.st:first-child{border-top:0;padding-top:0}
+.st .tag{font-family:var(--serif);font-size:26px;font-weight:700;line-height:1}
+.st .tag span{display:block;font:12px var(--mono);color:var(--mute);margin-top:6px;font-weight:400}
+.st .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.st .ti{font-weight:600}
+.k{font-size:12.5px;padding:1px 8px;border:1px solid;border-radius:3px}
+.k.pass{color:var(--pass)}.k.find{color:var(--find)}.k.inv{color:var(--inv);text-decoration:line-through}.k.edit{color:var(--ink2);border-color:var(--rule)}
+.k.rtl{color:var(--met1)}.k.test{color:var(--diff)}.k.cfg{color:var(--met4)}
+.st p{margin:6px 0 0;color:var(--ink2)}
+.st .ev{font-family:var(--mono);font-size:13px;color:var(--ink);margin-top:6px;overflow-wrap:anywhere}
+
+/* scoreboard */
+.score{display:grid;gap:10px;max-width:900px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:14px;align-items:center}
+.row .lab{font-family:var(--serif);font-size:18px;font-weight:700}
+.row .lab span{display:block;font:12.5px var(--sans);color:var(--mute);font-weight:400}
+.cells{display:grid;grid-template-columns:repeat(29,minmax(0,1fr));gap:3px}
+.cells i{height:24px;background:var(--pass);opacity:.85}
+.cells i.f{background:var(--find);opacity:1}
+.cells i.n{background:transparent;border:1.5px solid var(--mute);opacity:1}
+.row .tot{font-family:var(--mono);font-size:13.5px;text-align:right}
+.key{display:flex;gap:20px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin-top:14px}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+
+/* method + scope */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px}
+ol.rules,ul.scope{margin:0;padding:0;list-style:none}
+ol.rules li,ul.scope li{padding:12px 0;border-top:1px solid var(--rule)}
+ol.rules li b,ul.scope li b{font-family:var(--serif);font-size:18px;display:block}
+ol.rules li span,ul.scope li span{color:var(--ink2);font-size:15px}
+.next{background:var(--canvas);color:var(--cink);padding:44px 0}
+.next h2{color:#fff}
+.next p{color:#cfcfcf;max-width:70ch}
+footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
+@media(max-width:820px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.split,.cols,.chap{grid-template-columns:1fr;gap:18px}
+.lay{grid-template-columns:110px minmax(0,1fr)}.lay .ly{display:none}.bar,.row{grid-template-columns:110px minmax(0,1fr) 70px}.cells{gap:2px}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+ <div class="w">
+  <div class="top"><span>RISC-V state viewer · read-only record</span><span>Snapshot 14 Dec 2026 · states S00 to S10</span></div>
+  <h1>RV32I five-stage pipeline, from RTL to GDS on SkyWater&nbsp;130</h1>
+  <p class="sub">Eleven saved states so far. The design got through synthesis, floorplan, placement and clock tree, then stopped at global routing because the memories don't fit as flip-flops.</p>
+  <div class="stack" id="stack"></div>
+  <p class="note">Each band is one stage of the LibreLane flow, coloured like its sky130 layer (diffusion at the bottom of the chip, metal 5 at the top). Solid: passed. Hatched: stopped here, in S10, at flow stage 39.</p>
+  <div class="figs">
+   <div class="fig"><div class="v">2.08 <small>mm²</small></div><div class="fk">Cell area after synthesis</div><div class="s">S06 · sky130A · cells only, before placement</div></div>
+   <div class="fig"><div class="v">163.95<small>%</small></div><div class="fk">Routing overflow</div><div class="s">S10 · GRT-0116 at global routing</div></div>
+   <div class="fig"><div class="v">≈ −19 <small>ns</small></div><div class="fk">Worst slack at a 50 ns clock</div><div class="s">S10 · 20 MHz target · timing not met</div></div>
+   <div class="fig"><div class="v">2</div><div class="fk">RTL edits, each re-verified</div><div class="s">S04, S08 · 29 test logs identical to S01</div></div>
+  </div>
+ </div>
+</header>
+
+<section id="area">
+ <div class="w split">
+  <div>
+   <h2>The memories are the chip</h2>
+   <p class="lead">Synthesis on sky130A (S06) turned the instruction and data memories into flip-flops. 40,970 of the 42,281 flip-flops are <code>edfxtp_1</code> enable flops, and 18,210 <code>mux4_2</code> cells read them back. About 60 % of the 2.08 mm² is storage.</p>
+   <div class="bars" id="bars"></div>
+   <p class="note" style="color:var(--mute)">Bars are cell counts from <code>stat.rpt</code> (S06), not area. Scale: largest count = full width.</p>
+  </div>
+  <div>
+   <h3>Why it stopped</h3>
+   <p>Every one of those cells needs wires. In S10 the global router reported:</p>
+   <div class="quote">GRT-0116 · total overflow 163.95 %</div>
+   <p>Timing also missed the 50 ns target by about 19 ns. Both point at the same cause, and that is why the next step is SRAM macros (option D) instead of more flip-flops.</p>
+   <h3 style="margin-top:28px">A number that was withdrawn</h3>
+   <p>S05 also finished synthesis, but on the container's default PDK (<code>ihp-sg13g2</code>), not sky130. Its counts are not quoted anywhere. S06 is the same run on <code>sky130A</code> and replaces it.</p>
+  </div>
+ </div>
+</section>
+
+<section id="journal">
+ <div class="w">
+  <h2>Journal, in chapters</h2>
+  <p class="lead">A tool stops the flow, the smallest edit fixes it, and the edit is checked against the S01 baseline before moving on. The tool's own message names each chapter.</p>
+  <div id="chapters"></div>
+ </div>
+</section>
+
+<section id="tests">
+ <div class="w">
+  <h2>29 testbenches, state by state</h2>
+  <p class="lead">Each square is one of the original testbenches, run in Icarus. The one failure in S01 was a wrong branch offset in the test program, not in the RTL. It was proven on a copy in S02 and fixed in the original in S09.</p>
+  <div class="score" id="score"></div>
+  <div class="key"><span><i style="background:var(--pass)"></i>pass</span><span><i style="background:var(--find)"></i>fail</span><span><i style="border:1.5px solid var(--mute)"></i>no verdict (prints values only; verdicts come in S11)</span></div>
+ </div>
+</section>
+
+<section id="method">
+ <div class="w cols">
+  <div>
+   <h2>How the work is kept</h2>
+   <ol class="rules" id="rules"></ol>
+  </div>
+  <div>
+   <h2>Scope decisions</h2>
+   <ul class="scope" id="scope"></ul>
+  </div>
+ </div>
+</section>
+
+<div class="next">
+ <div class="w">
+  <h2>Next</h2>
+  <p>S11 adds pass/fail checks to the four testbenches that only print values. After that comes the big step: replacing the flip-flop memories with sky130 SRAM macros (option D). Then the run goes for a full GDS, with a comparison against S06 to S10.</p>
+ </div>
+</div>
+
+<footer>
+ <div class="w">Snapshot made from the evidence log and the RISC-V thread's records, because the private repository can't be read from here. Commits and figures are as reported in those records. The full NOTES.md, file trees and line-by-line diffs are in the local viewer, <code>state_viewer.py</code>, in the VM.</div>
+</footer>
+
+<script>
+{
+const stages=[
+ ["RTL & simulation","diff","--diff","pass","S00–S09"],
+ ["Synthesis","poly","--poly","pass","S06"],
+ ["Floorplan","li1","--li1","pass","S10"],
+ ["Placement","met1","--met1","pass","S10"],
+ ["Clock tree","met2","--met2","pass","S10"],
+ ["Routing","met3","--met3","stop","stopped · S10"],
+ ["Signoff (STA, DRC, LVS)","met4","--met4","todo","not reached"],
+ ["GDS","met5","--met5","todo","not reached"]];
+document.getElementById('stack').innerHTML=stages.slice().reverse().map(s=>
+ `<div class="lay"><span class="nm">${s[0]}</span><div class="trk ${s[3]==='pass'?'':s[3]}" style="--c:var(${s[2]})"><i></i><b>${s[4]}</b></div><span class="ly">${s[1]}</span></div>`).join('');
+
+const cells=[["edfxtp_1","enable flip-flop (memory bits)",40970,"--met1"],["mux4_2","4:1 mux (memory read)",18210,"--met2"],["dfrtp_1","reset flip-flop (pipeline)",1300,"--diff"]];
+const mx=Math.max(...cells.map(c=>c[2]));
+document.getElementById('bars').innerHTML=cells.map(c=>
+ `<div class="bar"><div class="n">${c[0]}<span>${c[1]}</span></div><div class="t"><i style="width:${(c[2]/mx*100).toFixed(1)}%;--c:var(${c[3]})"></i></div><div class="v">${c[2].toLocaleString('en-US')}</div></div>`).join('');
+
+const K={pass:["pass","pass"],find:["find","stopped"],inv:["inv","withdrawn"]};
+const E={rtl:"RTL edit",test:"test edit",cfg:"config edit"};
+const chapters=[
+ {no:"Chapter 1",t:"A copy to work on",m:"Original repository never touched",s:[
+  ["S00","008c884","Reference baseline","pass",[],"Private copy of the original at 271d8bd; pushes to the original disabled.","RTL identical to 271d8bd"],
+  ["S01","dfc6b77","Icarus baseline","find",[],"All 29 original testbenches run on the untouched RTL.","24 pass · 1 fail (tb_bubble_sort_v2) · 4 no verdict"],
+  ["S02","3ee42e9","Testbench fix, on a copy","pass",["test"],"A probe and a decoded instruction found bge at address 88 jumping 4 bytes instead of 12. A fixed copy of the test passes; the original is kept.","00C6D263 → 00C6D663 · MEM = 10, 20, 30, 40, 50 · PASS"]]},
+ {no:"Chapter 2",t:"Simulation accepted it, synthesis did not",m:"Yosys: Multiple edge sensitive events (id_ex_register.v)",s:[
+  ["S03","88aebcc","Synthesis on untouched RTL","find",[],"Stopped at flow step 05 after 1.9 s. The async-reset block also tested flush; Icarus allows it, Yosys does not.","Multiple edge sensitive events"],
+  ["S04","d969da9","ID/EX flush fix","pass",["rtl"],"Reset first, then flush as a synchronous branch, the same pattern as if_id_register. Chosen by the author.","id_ex_register.v +28 −1 · 29 logs identical to S01"]]},
+ {no:"Chapter 3",t:"The wrong PDK",m:"PDK = ihp-sg13g2 (container default)",s:[
+  ["S05","c407e74","Synthesis after fix","inv",[],"Flow complete, 80/80, but on IHP SG13G2. The numbers are withdrawn and not quoted.","superseded by S06"],
+  ["S06","03ea3fd","Synthesis on sky130A","pass",["cfg"],"First valid size of the design: 4 min 7 s, 510 lint warnings open.","2,075,091 µm² cells · 42,281 flip-flops"]]},
+ {no:"Chapter 4",t:"Wires with no driver",m:"Yosys synth checks: 33 undriven wires",s:[
+  ["S07","943afe9","Full flow, first try","find",[],"Stopped at flow stage 8 on branch_jump and branch_imm_address_jump.","33 undriven"],
+  ["S08","cdfe021","Jump wires tied off","pass",["rtl"],"Both wires tied to zero in riscv.v. JAL and JALR are declared future scope.","riscv.v · 29 logs identical to S01"],
+  ["S09","10f403b","Original test fixed","pass",["test"],"The S02 fix applied to the original testbench, in its own state. RTL untouched.","25 pass · 0 fail · 4 no verdict"]]},
+ {no:"Chapter 5",t:"The routing wall",m:"GRT-0116: total overflow 163.95 %",s:[
+  ["S10","44bb67e","Full flow after fixes","find",[],"Through floorplan, placement and clock tree; stopped at stage 39, global routing. Timing not met at 50 ns. Decision: SRAM macros next.","WNS ≈ −19 ns at 50 ns"]]}];
+document.getElementById('chapters').innerHTML=chapters.map(c=>
+ `<div class="chap"><div><div class="no">${c.no}</div><h3>${c.t}</h3><div class="msg">${c.m}</div></div><div>${
+  c.s.map(s=>`<div class="st" id="${s[0]}"><div class="tag">${s[0]}<span>${s[1]}</span></div><div><div class="hd"><span class="ti">${s[2]}</span><span class="k ${K[s[3]][0]}">${K[s[3]][1]}</span>${s[4].map(e=>`<span class="k ${e}">${E[e]}</span>`).join('')}</div><p>${s[5]}</p><div class="ev">${s[6]}</div></div></div>`).join('')
+ }</div></div>`).join('');
+
+const runs=[["S01","untouched RTL",24,1,4],["S04","after 1st RTL edit",24,1,4],["S08","after 2nd RTL edit",24,1,4],["S09","original test fixed",25,0,4]];
+document.getElementById('score').innerHTML=runs.map(r=>
+ `<div class="row"><div class="lab">${r[0]}<span>${r[1]}</span></div><div class="cells">${'<i></i>'.repeat(r[2])+'<i class="f" title="tb_bubble_sort_v2"></i>'.repeat(r[3])+'<i class="n"></i>'.repeat(r[4])}</div><div class="tot">${r[2]} · ${r[3]} · ${r[4]}</div></div>`).join('');
+
+const rules=[
+ ["The original is never edited","All work is on a private copy, with pushes to the original disabled (S00)."],
+ ["One change per state","Each state is a git tag plus a folder of notes, logs and reports."],
+ ["Tags never move","When the S00 notes were incomplete, the fix went into a later commit and the tag stayed put."],
+ ["Evidence is kept, even when wrong","The faulty test was fixed on a copy first (S02) and in the original only later (S09)."],
+ ["Every RTL edit is re-verified","S04 and S08 each re-ran all 29 tests; the logs are identical to S01."],
+ ["Wrong numbers are withdrawn, not hidden","S05 ran on the wrong PDK, is marked so, and is replaced by S06."]];
+document.getElementById('rules').innerHTML=rules.map(r=>`<li><b>${r[0]}</b><span>${r[1]}</span></li>`).join('');
+const scope=[
+ ["JAL and JALR jumps: future scope","Their wires are tied off in S08 so the flow can run."],
+ ["Clock: 50 ns (20 MHz) for now","It will be raised later, in separate states."],
+ ["Memories: flip-flops, then SRAM macros","Measured as flip-flops (S06–S10); SRAM macros (option D) are next."],
+ ["Simulator: Icarus","The original verification was in Vivado; this record uses Icarus only."]];
+document.getElementById('scope').innerHTML=scope.map(r=>`<li><b>${r[0]}</b><span>${r[1]}</span></li>`).join('');
+}
+</script>
+</body>
+</html>
