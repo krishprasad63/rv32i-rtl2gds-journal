@@ -41,6 +41,7 @@ section{padding:64px 0;border-top:1px solid var(--rule)}
 .lay .d{font-size:12.5px;color:var(--cmute)}
 .lay .d.ok{color:#8fdcb0}
 .lay .d.run{color:#9cc4f3}
+.lay .d.op{color:#e3b36a}
 .trk{height:22px;position:relative;background:repeating-linear-gradient(135deg,#1d1d21 0 6px,#141417 6px 12px);border-radius:2px;overflow:hidden}
 .trk i{position:absolute;inset:0;background:var(--c)}
 .trk.stop i{background:repeating-linear-gradient(135deg,var(--c) 0 6px,transparent 6px 12px)}
@@ -108,12 +109,12 @@ table.t td.n{font-family:var(--mono);white-space:nowrap}
 .st .ti{font-weight:600}
 .k{font-size:12.5px;padding:1px 8px;border:1px solid;border-radius:3px}
 .k.pass{color:var(--pass)}.k.find{color:var(--find)}.k.inv{color:var(--inv);text-decoration:line-through}.k.ana{color:var(--ana);border-style:dashed}
-.k.run{color:var(--run)}
+.k.run{color:var(--run)}.k.open{color:var(--met4)}
 .k.rtl{color:var(--met1)}.k.test{color:var(--diff)}.k.cfg{color:var(--met4)}.k.cp{color:var(--met2)}
 .st p{margin:6px 0 0;color:var(--ink2)}
 .st .ev{font-family:var(--mono);font-size:13px;color:var(--ink);margin-top:6px;overflow-wrap:anywhere}
 
-.gates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--rule);margin:0 0 24px}
+.gates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--rule);margin:0 0 24px}
 .g{padding:14px 16px;border-right:1px solid var(--rule)}
 .g:last-child{border-right:0}
 .g .gn{font:12.5px var(--mono);color:var(--mute)}
@@ -121,6 +122,7 @@ table.t td.n{font-family:var(--mono);white-space:nowrap}
 .g .gs{font-size:13.5px}
 .g.ok .gs{color:var(--pass)}
 .g.nx{background:var(--sunk)}
+.g.op{background:var(--sunk)}.g.op .gs{color:var(--met4)}
 .g.nx .gs{color:var(--run)}
 
 .score{display:grid;gap:10px;max-width:900px}
@@ -156,16 +158,16 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
 
 <header class="hero">
  <div class="w">
-  <div class="top"><span>RISC-V state viewer · read-only record</span><span>Snapshot 15 Dec 2026 · S00 to S22 saved · S24 running</span></div>
+  <div class="top"><span>RISC-V state viewer · read-only record</span><span>Snapshot 16 Dec 2026 · S00 to S27 saved</span></div>
   <h1>RV32I five-stage pipeline, from RTL to GDS on SkyWater&nbsp;130</h1>
-  <p class="sub">With the memories as flip-flops the design reached global routing and stopped. With SRAM macros it has passed simulation, synthesis and placement. Clock tree and routing are running now.</p>
+  <p class="sub">With the memories as flip-flops the design reached global routing and stopped. With SRAM macros it went all the way to a GDS file. LVS passes. One DRC check reports millions of errors, all inside the macro areas, and its cause is not yet proven.</p>
   <div class="stack" id="stack"></div>
-  <p class="note">Each band is one stage of the LibreLane flow, coloured like its sky130 layer (diffusion at the bottom of the chip, metal 5 at the top). Left, the flip-flop design: solid = passed, hatched = stopped at stage 39, in S10. Right, the SRAM-macro design, which moves through gates.</p>
+  <p class="note">Each band is one stage of the LibreLane flow, coloured like its sky130 layer (diffusion at the bottom of the chip, metal 5 at the top). Left, the flip-flop design: solid = passed, hatched = stopped at stage 39, in S10. Right, the SRAM-macro design, which moved through gates up to a GDS. Its signoff is not complete: one DRC check is open.</p>
   <div class="figs">
    <div class="fig"><div class="v">42,281 <small>→</small> 1,276</div><div class="fk">Flip-flops</div><div class="s">S06 synthesis → S22 placement · three SRAM macros take the memories</div></div>
-   <div class="fig"><div class="v">2.08 <small>→ 0.88 mm²</small></div><div class="fk">Cell area</div><div class="s">S06 synthesis cells → S22 placed instances, 0.76 of it macros. S22 also counts tap and fill cells</div></div>
-   <div class="fig"><div class="v">97<small> %</small></div><div class="fk">Of the flip-flops were memory</div><div class="s">S06 · 40,960 of 42,281</div></div>
-   <div class="fig"><div class="v">29 <small>/ 29</small></div><div class="fk">Tests pass with a verdict</div><div class="s">S17 · both macros, in simulation</div></div>
+   <div class="fig"><div class="v">2.08 <small>→ 0.89 mm²</small></div><div class="fk">Cell area</div><div class="s">S06 synthesis cells → S24 routed instances, 0.76 of it macros. S24 also counts tap, fill and antenna cells</div></div>
+   <div class="fig"><div class="v">+13.6 <small>ns</small></div><div class="fk">Worst setup slack at 50 ns</div><div class="s">S26 · routed, extracted wires · typical corner only · hold +0.138 ns</div></div>
+   <div class="fig"><div class="v">GDS <small>written</small></div><div class="fk">LVS passes, KLayout DRC 0</div><div class="s">S27 · 57 MB file. Magic DRC is open: see the journal</div></div>
   </div>
  </div>
 </header>
@@ -174,9 +176,9 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
  <div class="w split">
   <div>
    <h2>The memories were the chip</h2>
-   <p class="lead">Synthesis on sky130A (S06) turned the instruction and data memories into flip-flops. 40,970 of the 42,281 flip-flops are <code>edfxtp_1</code> enable flops, and 18,210 <code>mux4_2</code> cells read them back. Replacing them with three SRAM macros leaves 1,276 sequential cells after placement (S22).</p>
+   <p class="lead">Synthesis on sky130A (S06) turned the instruction and data memories into flip-flops. 40,970 of the 42,281 flip-flops are <code>edfxtp_1</code> enable flops, and 18,210 <code>mux4_2</code> cells read them back. Replacing them with three SRAM macros leaves 1,276 sequential cells after placement (S22), and the design then routed (S24).</p>
    <div class="ab" id="ab"></div>
-   <p class="note">Bars share one scale. S06 is synthesis cell area. S22 is placed instance area, which also counts 9,730 tap cells and 1,692 fill cells, so the two are not the same measure. At synthesis alone (S18) the logic was 0.097 mm². The chip did not get twenty times smaller: the logic did, and the macros add their own area.</p>
+   <p class="note">Bars share one scale. S06 is synthesis cell area. S24 is instance area after routing, which also counts tap, fill and antenna cells (948), so the two are not the same measure. At synthesis alone (S18) the logic was 0.097 mm². The chip did not get twenty times smaller: the logic did, and the macros add their own area.</p>
    <h3 style="margin:34px 0 12px">Cell counts, S06</h3>
    <div class="bars" id="bars"></div>
    <p class="note">Counts from <code>stat.rpt</code>, not area. Largest count = full width.</p>
@@ -191,7 +193,7 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
     <li><b>Repair added 36,093 buffers</b>, which pushed utilisation from 50 % planned to 64 %.</li>
     <li><b>All 50 extra routing iterations were used</b>, and the flow is set not to continue with congestion (<code>GRT_ALLOW_CONGESTION=false</code>), so it stopped.</li>
    </ul>
-   <p class="note">How much of the congestion the memories cause was not measured. The SRAM run is the test of that, and it is running now (S24).</p>
+   <p class="note">How much of the congestion the memories cause was not measured. The SRAM design routed with the same stop-on-congestion setting and 0 routing violations (S24). That is an indication, not a controlled test: the flip-flop design was not run on the same die.</p>
    <h3 style="margin-top:28px">A number that was withdrawn</h3>
    <p>S05 also finished synthesis, but on the container's default PDK (<code>ihp-sg13g2</code>), not sky130. Its counts are not quoted anywhere. S06 is the same run on <code>sky130A</code> and replaces it.</p>
   </div>
@@ -210,10 +212,11 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
   <table class="t">
    <tr><th>Corner</th><th>Worst setup slack at 50 ns</th><th>Where it comes from</th></tr>
    <tr><td class="n">typical 25 °C, 1.8 V</td><td>+22.12 ns, met</td><td>S10 stage 38, one corner only</td></tr>
+   <tr><td class="n">typical, SRAM design, routed</td><td>+13.607 ns setup, +0.138 ns hold, 0 violations</td><td>S26, extracted wire parasitics. Only the typical corner exists for the macros</td></tr>
    <tr><td class="n">worst of nine corners</td><td>−2.568 ns, 187 endpoints failing (TNS −412.1 ns)</td><td>S10 stage 37 repair table. Likely the slow corner, not confirmed</td></tr>
    <tr><td class="n">slow corner, signoff</td><td>not run</td><td>The flow stopped before signoff</td></tr>
   </table>
-  <p class="note">The slow-corner estimate implies a period near 52.6 ns, about 19 MHz. The typical corner would pass at about 35 MHz. Both are estimates. Clock arrival spread is about 0.34 ns over 42,281 sinks. The SRAM runs (S22 onward) use the typical corner only, because the macros have timing files for that corner alone, so their timing will not be comparable to the nine-corner S10 table.</p>
+  <p class="note">The slow-corner estimate implies a period near 52.6 ns, about 19 MHz. The typical corner would pass at about 35 MHz. Both are estimates. Clock arrival spread is about 0.34 ns over 42,281 sinks. The SRAM runs (S22 onward) use the typical corner only, because the macros have timing files for that corner alone, so their timing is not comparable to the nine-corner S10 table. In S24 the setup slack was estimated at +18.1 ns from a check made before detailed routing. With real extracted wires (S26) it came out lower, +13.6 ns.</p>
   <div class="myth">
    <div><b>Expected (S00 notes)</b>The long path would run through the single-cycle 32×32 multiplier in the execute stage.</div>
    <div><b>Found (S11, typical corner)</b>The critical path is the branch-flush logic, from the MEM/WB control to the ID/EX control flops. This is inferred from the cell types and the RTL, not from a path report, so the multiplier as the worst path is unproven.</div>
@@ -264,8 +267,8 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
 
 <div class="next">
  <div class="w">
-  <h2>Next</h2>
-  <p>Gate 4 is running: clock tree and routing with the three macros, with the flow still set to stop on congestion. This is the question S10 left open. If it routes, the two memory designs can be compared on routed area, timing and DRC/LVS. If it stops again, the stopping message says where. Until then the SRAM numbers here are synthesis and placement, not a routed layout. The die size and macro positions are a first guess and may change.</p>
+  <h2>Open points</h2>
+  <p>The SRAM design has a GDS, but it is not clean. The 13.6 million Magic DRC errors all lie inside the macros, and the cause is not known. Options being weighed, not decided: rerun DRC with the macros as abstract views (not yet confirmed to be possible), look at where the slew, cap and antenna violations are, and run LVS with the macro netlists included. After that comes the comparison of the two memory designs. It will have to say plainly that the flip-flop design never routed and that the SRAM design was timed at one corner only.</p>
  </div>
 </div>
 
@@ -280,17 +283,17 @@ const stages=[
  ["Synthesis","poly","--poly","pass","S06","Gate 2 · S18 ✓","ok"],
  ["Floorplan","li1","--li1","pass","S10","Gate 3 · S22 ✓","ok"],
  ["Placement","met1","--met1","pass","S10","Gate 3 · S22 ✓","ok"],
- ["Clock tree","met2","--met2","pass","S10","Gate 4 · running (S24)","run"],
- ["Routing","met3","--met3","stop","stopped · S10","Gate 4 · running (S24)","run"],
- ["Signoff","met4","--met4","todo","not reached","not reached",""],
- ["GDS","met5","--met5","todo","not reached","not reached",""]];
+ ["Clock tree","met2","--met2","pass","S10","Gate 4 · S24 ✓","ok"],
+ ["Routing","met3","--met3","stop","stopped · S10","Gate 4 · S24 ✓","ok"],
+ ["Signoff","met4","--met4","todo","not reached","Gate 5 · LVS ✓ · DRC open","op"],
+ ["GDS","met5","--met5","todo","not reached","S27 · written","ok"]];
 document.getElementById('stack').innerHTML='<div class="lay hd"><span></span><span>Flip-flop memories (option A)</span><span>SRAM macros (option D)</span></div>'+stages.slice().reverse().map(s=>
  `<div class="lay"><span class="nm">${s[0]}<small>${s[1]}</small></span><div class="trk ${s[3]==='pass'?'':s[3]}" style="--c:var(${s[2]})"><i></i><b>${s[4]}</b></div><span class="d ${s[6]}">${s[5]}</span></div>`).join('');
 
 const sc=100/2.075091;
 const rows=[
  ["S06","flip-flop memories",[[2.075091,"--poly"]],"2.075 mm² synthesis cells"],
- ["S22","SRAM macros, placed",[[0.759790,"--met1"],[0.118989,"--poly"]],"0.760 macros + 0.119 other = 0.879 mm² placed instances"]];
+ ["S24","SRAM macros, routed",[[0.759790,"--met1"],[0.131803,"--poly"]],"0.760 macros + 0.132 other = 0.892 mm² instances after routing"]];
 document.getElementById('ab').innerHTML=rows.map(r=>
  `<div class="abr"><div class="l">${r[0]}<span>${r[1]}</span></div><div><div class="abt">${r[2].map(p=>`<i style="width:${(p[0]*sc).toFixed(2)}%;--c:var(${p[1]})"></i>`).join('')}</div><div class="abv">${r[3]}</div></div></div>`).join('');
 
@@ -299,7 +302,7 @@ const mx=Math.max(...cells.map(c=>c[2]));
 document.getElementById('bars').innerHTML=cells.map(c=>
  `<div class="bar"><div class="n">${c[0]}<span>${c[1]}</span></div><div class="t"><i style="width:${(c[2]/mx*100).toFixed(1)}%;--c:var(${c[3]})"></i></div><div class="v">${c[2].toLocaleString('en-US')}</div></div>`).join('');
 
-const K={pass:"pass",find:"stopped",inv:"withdrawn",ana:"analysis",arc:"archive",run:"in progress"};
+const K={pass:"pass",find:"stopped",inv:"withdrawn",ana:"analysis",arc:"archive",run:"in progress",open:"mixed result"};
 const E={rtl:"RTL edit",test:"test edit",cfg:"config edit",cp:"RTL copy"};
 const chapters=[
  {no:"Chapter 1",t:"A copy to work on",m:"Original repository never touched",s:[
@@ -327,16 +330,20 @@ const chapters=[
   ["S16","10f3909","Gate 1: instruction macro","pass",["cp"],"Instruction memory as a macro, on copies. Two difficulties: the PDK model was rejected by Icarus, and a reset-release race broke two tests.","29 of 29 tests pass with a verdict"],
   ["S17","c17f757","Gate 1: both macros","pass",["cp"],"Data memory as two 2 KB macros, on copies. A copy of the 2 KB model needed its memory declaration moved; the PDK file is untouched.","first run 25 pass · 4 no verdict · with the S14 script 29 of 29"],
   ["S18","9e69e2f","Gate 2: synthesis with macros","pass",["cfg"],"Synthesis only, the three SRAM macros as black boxes. 550 lint warnings are open: mostly timescale, plus power pins not yet connected.","flip-flops 42,281 → 1,275 · logic 2,075,091 → 97,288 µm²"]]},
- {no:"Chapter 7",t:"Macros meet the placer",m:"PDN-0217 · STA-1112 · then Gate 3 passed",g:1,s:[
+ {no:"Chapter 7",t:"Macros meet the placer",m:"PDN-0217 · STA-1112 · then Gates 3 and 4 passed",s:[
   ["S19","—","Reading the macro and floorplan settings","ana",[],"Read-only study of the LibreLane source: how macros, die size, halos and power connections are set. Kept as evidence with S22, no tag of its own.","notes only"],
   ["S20","—","First placement attempt","find",[],"Stopped at Generate PDN. The macros had no position, and the power connection list had its pins in the wrong order.","PDN-0217 · No grid found with name: macro"],
   ["S21","—","Fixed positions, second attempt","find",[],"Die set to 1520 × 1020 µm with fixed macro positions. Power and global placement passed, then the tool asked for the macro timing file at corners it does not have.","STA-1112 at stage 32 · lib only for the typical corner"],
   ["S22","24ad16e","Gate 3: placement with three macros","pass",["cfg"],"Limited the timing corners to typical, the only one the macros have. Placement finished with all three macros powered: each shows .vccd1(VPWR) and .vssd1(VGND) in the netlist. Clock tree and later steps were skipped on purpose.","24,983 instances · 58.35 % core utilisation · 0 moves in detailed placement · 1 min 42 s"],
-  ["S23","—","Gate 4 reading","run",[],"Read-only study of what clock tree and routing need. Not committed yet.","notes only"],
-  ["S24","—","Gate 4: clock tree and routing","run",[],"Running now, with the flow still set to stop on congestion. The result is not known yet.","result pending"]]}];
+  ["S23","—","Gate 4 reading","ana",[],"Read-only study of what clock tree and routing need. Kept as evidence with S24, no tag of its own.","notes only"],
+  ["S24","1bdd6e2","Gate 4: clock tree and routing","pass",["cfg"],"Same die, same macro positions, typical corner. The flow was still set to stop on congestion, and it did not stop. Detailed routing ended with no violations.","DRT-0199: 0 violations · 1 h 29 min · wire length 1,102,675 µm · 132,010 vias · 26,099 instances"]]},
+ {no:"Chapter 8",t:"To a GDS, with one open check",m:"Magic DRC: 13,628,038 errors, all inside the SRAM macro areas",g:1,s:[
+  ["S25","—","Gate 5 reading","ana",[],"Read-only study of the steps after routing: extraction, timing, antenna, GDS, DRC and LVS. Kept as evidence with S26.","notes only"],
+  ["S26","ff6b5bd","Gate 5a: extracted timing","pass",["cfg"],"Resumed from the S24 routing state without running it again, so S24 stays untouched. With real wire parasitics the setup slack fell from the +18.1 ns estimate to +13.6 ns. Hold is +0.138 ns and nothing violates. 10 nets still break antenna rules, and the flow does not stop on that.","typical corner only · power 5.34 mW · IR drop 0.02 % (rough: supply locations not set)"],
+  ["S27","89b2a77","Gate 5b: GDS, DRC, LVS","open",["cfg"],"The GDS was written (57 MB, 11 MB compressed in the repo). LVS passes, with the macros compared as black boxes (a reading of the log, unverified). KLayout DRC, XOR and illegal-overlap checks all report 0. Magic DRC reports 13,628,038 errors. Every one sits inside the three macro areas and none outside, but the cause is unproven. 3,209 max-slew and 207 max-cap violations are not examined yet.","Magic first rule seen: N-tap contact width (licon.1) · unknown-layer messages for SRAM cells · antenna 10 nets"]]}];
 document.getElementById('chapters').innerHTML=chapters.map(c=>
  `<div class="chap"><div><div class="no">${c.no}</div><h3>${c.t}</h3><div class="msg">${c.m}</div></div><div>${
-  c.g?`<div class="gates"><div class="g ok"><div class="gn">Gate 1</div><div class="gt">Simulation</div><div class="gs">pass · S16, S17</div></div><div class="g ok"><div class="gn">Gate 2</div><div class="gt">Synthesis</div><div class="gs">pass · S18</div></div><div class="g ok"><div class="gn">Gate 3</div><div class="gt">Placement</div><div class="gs">pass · S22</div></div><div class="g nx"><div class="gn">Gate 4</div><div class="gt">Clock tree, routing</div><div class="gs">running · S24</div></div></div>`:''}${
+  c.g?`<div class="gates"><div class="g ok"><div class="gn">Gate 1</div><div class="gt">Simulation</div><div class="gs">pass · S16, S17</div></div><div class="g ok"><div class="gn">Gate 2</div><div class="gt">Synthesis</div><div class="gs">pass · S18</div></div><div class="g ok"><div class="gn">Gate 3</div><div class="gt">Placement</div><div class="gs">pass · S22</div></div><div class="g ok"><div class="gn">Gate 4</div><div class="gt">Clock tree, routing</div><div class="gs">pass · S24</div></div><div class="g op"><div class="gn">Gate 5</div><div class="gt">Signoff checks</div><div class="gs">LVS pass · Magic DRC open · S26, S27</div></div></div>`:''}${
   c.s.map(s=>`<div class="st" id="${s[0]}"><div class="tag">${s[0]}<span>${s[1]}</span></div><div><div class="hd"><span class="ti">${s[2]}</span><span class="k ${s[3]}">${K[s[3]]}</span>${s[4].map(e=>`<span class="k ${e}">${E[e]}</span>`).join('')}</div><p>${s[5]}</p><div class="ev">${s[6]}</div></div></div>`).join('')
  }</div></div>`).join('');
 
@@ -355,6 +362,10 @@ const traps=[
  ["Macros need a position before the power grid","Unplaced macros give PDN-0217. The position is given by hand, and the power list order is instance, power net, ground net, power pin, ground pin.","S20, S22"],
  ["The macros have timing for one corner only","With the default nine corners the tool stops at stage 32 (STA-1112). Limiting the run to the typical corner fixes it, at the cost of comparable timing.","S21, S22"],
  ["Power pin names differ","The macros use vccd1 and vssd1; the design uses VPWR and VGND. S22 shows the connection made for all three.","S13, S22"],
+ ["A mid-flow timing estimate is not post-route timing","S24 said +18.1 ns from a check before detailed routing. With extracted wires, S26 gave +13.6 ns.","S24, S26"],
+ ["The flow keeps going past failing checks","In S27 the DRC errors were deferred and reported at the end, so the run looked finished while one check had failed.","S27"],
+ ["Magic checks the macro interiors too","From the tool code, DRC runs on the whole GDS, SRAM cells included. All 13.6 million errors are in the macros. Whether that is the cause is unproven.","S27"],
+ ["A DRC run can fill the machine","Magic and the flow held 4.5 to 4.9 GB of the VM's 5.9 GB. The browser froze; the run continued.","S27"],
  ["A run folder is not a report","The S10 run folder is 2.8 GB. Only its small reports are kept in the repo, and each state folder ignores its runs/ folder.","S12, S18"]];
 document.getElementById('traps').innerHTML=traps.map(r=>`<li><b>${r[0]}<em>${r[2]}</em></b><span>${r[1]}</span></li>`).join('');
 
@@ -365,15 +376,17 @@ const rules=[
  ["Evidence is kept, even when wrong","The faulty test was fixed on a copy first (S02) and in the original only later (S09). The two failed placement attempts (S20, S21) stay in the repo."],
  ["Every RTL edit is re-verified","S04 and S08 each re-ran all 29 tests; the logs are identical to S01."],
  ["Wrong numbers are withdrawn, not hidden","S05 ran on the wrong PDK, is marked so, and is replaced by S06."],
- ["Big changes go through gates, on copies","The SRAM work passes simulation, synthesis and placement before the full flow, and never touches the original RTL (S16 to S22)."]];
+ ["Resume instead of rerun","S26 and S27 continued from the saved end state of the earlier run, so the earlier state stays exactly as it was."],
+ ["Big changes go through gates, on copies","The SRAM work passes simulation, synthesis and placement before the full flow, and never touches the original RTL (S16 to S27)."]];
 document.getElementById('rules').innerHTML=rules.map(r=>`<li><b>${r[0]}</b><span>${r[1]}</span></li>`).join('');
 const scope=[
  ["JAL and JALR jumps: future scope","Their wires are tied off in S08 so the flow can run."],
  ["Clock: 50 ns (20 MHz) for now","It will be raised later, in separate states."],
  ["Full speed, no stall","With SRAM macros the author chose full speed over a simpler design that stalls (S15)."],
- ["Memories: flip-flops measured, SRAM in progress","The flip-flop design was measured through S10. The SRAM design has passed Gate 3 and is in Gate 4."],
+ ["Memories: flip-flops stopped at routing, SRAM reached a GDS","The flip-flop design was measured through S10. The SRAM design has a GDS (S27), with signoff not complete."],
  ["Die size and macro positions: a first guess","1520 × 1020 µm and fixed positions were chosen to get through placement. They are open to change."],
- ["Typical corner only for the SRAM runs","The macros ship timing for that corner alone."],
+ ["Typical corner only for the SRAM runs","The macros ship timing for that corner alone, so the other eight corners are not checked."],
+ ["Signoff is not complete","Magic DRC is open, 10 nets break antenna rules, and the slew and cap violations are not examined. Timing was checked at one corner."],
  ["Simulator: Icarus","The original verification was in Vivado; this record uses Icarus only."]];
 document.getElementById('scope').innerHTML=scope.map(r=>`<li><b>${r[0]}</b><span>${r[1]}</span></li>`).join('');
 }
