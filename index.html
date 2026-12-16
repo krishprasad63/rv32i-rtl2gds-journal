@@ -230,10 +230,10 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
 <section id="slew">
  <div class="w split">
   <div>
-   <h2>The slew violations come after detailed routing</h2>
-   <p class="lead">After the final routing and wire extraction (S26) the typical corner reports 3,209 max-slew, 207 max-cap and 85 max-fanout violations. They do not appear earlier in the flow. This chart shows the slew count at each check, so it is a mid-flow estimate each time.</p>
+   <h2>The slew violations come back after detailed routing</h2>
+   <p class="lead">After the final routing and wire extraction (S26) the typical corner reports 3,209 max-slew, 207 max-cap and 85 max-fanout violations. Earlier checks in the same flow showed far fewer after the first repair. This chart shows the slew count at each check, and every bar except the last is a mid-flow estimate.</p>
    <div class="bars" id="slw"></div>
-   <p class="note">Counts of max-slew violations. The first bar is an early estimate (S24, step 31), then repair brings it to 34. The jump at the end comes with detailed routing and real wire parasitics. The two checks use different parasitic data, so the comparison is indicative, not exact.</p>
+   <p class="note">Counts of max-slew violations. The first bar is an early check (S24, step 31). The count is 34 at steps 36 and 38, then 192 just before detailed routing. The jump at the end comes with detailed routing and real wire parasitics, most likely through long detours (unproven). The two checks use different parasitic data, so the comparison is indicative, not exact.</p>
   </div>
   <div>
    <h3>What was found (S29, reading only)</h3>
