@@ -109,7 +109,7 @@ table.t td.n{font-family:var(--mono);white-space:nowrap}
 .st .ti{font-weight:600}
 .k{font-size:12.5px;padding:1px 8px;border:1px solid;border-radius:3px}
 .k.pass{color:var(--pass)}.k.find{color:var(--find)}.k.inv{color:var(--inv);text-decoration:line-through}.k.ana{color:var(--ana);border-style:dashed}
-.k.run{color:var(--run)}.k.open{color:var(--met4)}
+.k.run{color:var(--run)}.k.open{color:var(--met4)}.k.neg{color:var(--find);border-style:dashed}
 .k.rtl{color:var(--met1)}.k.test{color:var(--diff)}.k.cfg{color:var(--met4)}.k.cp{color:var(--met2)}
 .st p{margin:6px 0 0;color:var(--ink2)}
 .st .ev{font-family:var(--mono);font-size:13px;color:var(--ink);margin-top:6px;overflow-wrap:anywhere}
@@ -158,16 +158,16 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
 
 <header class="hero">
  <div class="w">
-  <div class="top"><span>RISC-V state viewer · read-only record</span><span>Snapshot 16 Dec 2026 · S00 to S27 saved</span></div>
+  <div class="top"><span>RISC-V state viewer · read-only record</span><span>Snapshot 16 Dec 2026 · S00 to S30 saved</span></div>
   <h1>RV32I five-stage pipeline, from RTL to GDS on SkyWater&nbsp;130</h1>
-  <p class="sub">With the memories as flip-flops the design reached global routing and stopped. With SRAM macros it went all the way to a GDS file. LVS passes. One DRC check reports millions of errors, all inside the macro areas, and its cause is not yet proven.</p>
+  <p class="sub">With the memories as flip-flops the design reached global routing and stopped. With SRAM macros it went all the way to a GDS file. LVS passes, and Magic DRC finds nothing outside the macros, which it did not check. Slew and capacitance violations remain after routing, and a repair step tried in S30 did not remove them.</p>
   <div class="stack" id="stack"></div>
-  <p class="note">Each band is one stage of the LibreLane flow, coloured like its sky130 layer (diffusion at the bottom of the chip, metal 5 at the top). Left, the flip-flop design: solid = passed, hatched = stopped at stage 39, in S10. Right, the SRAM-macro design, which moved through gates up to a GDS. Its signoff is not complete: one DRC check is open.</p>
+  <p class="note">Each band is one stage of the LibreLane flow, coloured like its sky130 layer (diffusion at the bottom of the chip, metal 5 at the top). Left, the flip-flop design: solid = passed, hatched = stopped at stage 39, in S10. Right, the SRAM-macro design, which moved through gates up to a GDS. Its signoff is not complete: slew and capacitance violations are open.</p>
   <div class="figs">
    <div class="fig"><div class="v">42,281 <small>→</small> 1,276</div><div class="fk">Flip-flops</div><div class="s">S06 synthesis → S22 placement · three SRAM macros take the memories</div></div>
    <div class="fig"><div class="v">2.08 <small>→ 0.89 mm²</small></div><div class="fk">Cell area</div><div class="s">S06 synthesis cells → S24 routed instances, 0.76 of it macros. S24 also counts tap, fill and antenna cells</div></div>
    <div class="fig"><div class="v">+13.6 <small>ns</small></div><div class="fk">Worst setup slack at 50 ns</div><div class="s">S26 · routed, extracted wires · typical corner only · hold +0.138 ns</div></div>
-   <div class="fig"><div class="v">GDS <small>written</small></div><div class="fk">LVS passes, KLayout DRC 0</div><div class="s">S27 · 57 MB file. Magic DRC is open: see the journal</div></div>
+   <div class="fig"><div class="v">GDS <small>written</small></div><div class="fk">LVS passes, KLayout DRC 0</div><div class="s">S27 · 57 MB file. Magic DRC 0 outside the macros (S28); the macros were not checked</div></div>
   </div>
  </div>
 </header>
@@ -227,6 +227,28 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
  </div>
 </section>
 
+<section id="slew">
+ <div class="w split">
+  <div>
+   <h2>The slew violations come after detailed routing</h2>
+   <p class="lead">After the final routing and wire extraction (S26) the typical corner reports 3,209 max-slew, 207 max-cap and 85 max-fanout violations. They do not appear earlier in the flow. This chart shows the slew count at each check, so it is a mid-flow estimate each time.</p>
+   <div class="bars" id="slw"></div>
+   <p class="note">Counts of max-slew violations. The first bar is an early estimate (S24, step 31), then repair brings it to 34. The jump at the end comes with detailed routing and real wire parasitics. The two checks use different parasitic data, so the comparison is indicative, not exact.</p>
+  </div>
+  <div>
+   <h3>What was found (S29, reading only)</h3>
+   <ul class="facts">
+    <li><b>Not the macros.</b> 88 of the 3,501 violation lines are on macro pins, about 2.5 %.</li>
+    <li><b>Long wires.</b> The worst gate output has a 4.38 ns slew against a 0.75 ns limit. Its net has two pins about 229 µm apart, but it was routed 1,116 µm long.</li>
+    <li><b>635 of 13,919 routed nets are over 500 µm</b>, and 146 are over 1,000 µm.</li>
+   </ul>
+   <h3 style="margin-top:28px">What was tried (S30)</h3>
+   <p>The repair step that runs after global routing had been switched off. S30 switched it on, as the only change. It did almost nothing: 192 slew violations before detailed routing without it, 183 with it. The run was then stopped by its 2-hour timeout during detailed routing, so there is no final count. This is a negative result.</p>
+   <p class="note">The cause, detours after detailed routing, is the most likely one and is not proven.</p>
+  </div>
+ </div>
+</section>
+
 <section id="journal">
  <div class="w">
   <h2>Journal, in chapters</h2>
@@ -268,7 +290,7 @@ footer{padding:26px 0 40px;color:var(--mute);font-size:13.5px}
 <div class="next">
  <div class="w">
   <h2>Open points</h2>
-  <p>The SRAM design has a GDS, but it is not clean. The 13.6 million Magic DRC errors all lie inside the macros, and the cause is not known. Options being weighed, not decided: rerun DRC with the macros as abstract views (not yet confirmed to be possible), look at where the slew, cap and antenna violations are, and run LVS with the macro netlists included. After that comes the comparison of the two memory designs. It will have to say plainly that the flip-flop design never routed and that the SRAM design was timed at one corner only.</p>
+  <p>The SRAM design has a GDS, LVS passes, and Magic DRC finds nothing outside the macros. It is not signed off: 3,209 slew, 207 cap and 85 fanout violations remain after detailed routing, 10 nets break antenna rules, the macros were not DRC-checked, LVS ran without their netlists, and timing was checked at the typical corner only. Options being weighed, not decided: accept these as known limits and wrap up; try to reduce the long detours, with a different routing adjustment or a lower utilisation (a long run); continue S30's detailed routing with a longer timeout; run LVS with the macro netlists; or look at the unknown-layer messages. The comparison of the two memory designs will have to say plainly that the flip-flop design never routed.</p>
  </div>
 </div>
 
@@ -285,7 +307,7 @@ const stages=[
  ["Placement","met1","--met1","pass","S10","Gate 3 · S22 ✓","ok"],
  ["Clock tree","met2","--met2","pass","S10","Gate 4 · S24 ✓","ok"],
  ["Routing","met3","--met3","stop","stopped · S10","Gate 4 · S24 ✓","ok"],
- ["Signoff","met4","--met4","todo","not reached","Gate 5 · LVS ✓ · DRC open","op"],
+ ["Signoff","met4","--met4","todo","not reached","Gate 5 · slew, cap open","op"],
  ["GDS","met5","--met5","todo","not reached","S27 · written","ok"]];
 document.getElementById('stack').innerHTML='<div class="lay hd"><span></span><span>Flip-flop memories (option A)</span><span>SRAM macros (option D)</span></div>'+stages.slice().reverse().map(s=>
  `<div class="lay"><span class="nm">${s[0]}<small>${s[1]}</small></span><div class="trk ${s[3]==='pass'?'':s[3]}" style="--c:var(${s[2]})"><i></i><b>${s[4]}</b></div><span class="d ${s[6]}">${s[5]}</span></div>`).join('');
@@ -297,12 +319,15 @@ const rows=[
 document.getElementById('ab').innerHTML=rows.map(r=>
  `<div class="abr"><div class="l">${r[0]}<span>${r[1]}</span></div><div><div class="abt">${r[2].map(p=>`<i style="width:${(p[0]*sc).toFixed(2)}%;--c:var(${p[1]})"></i>`).join('')}</div><div class="abv">${r[3]}</div></div></div>`).join('');
 
+const slw=[["S24 · step 31",7159],["S24 · steps 36, 38",34],["S24 · step 43",192],["S30 · after repair",183],["S26 · final",3209]];
+const sm=Math.max(...slw.map(c=>c[1]));
+document.getElementById('slw').innerHTML=slw.map(c=>`<div class="bar"><div class="n">${c[0]}</div><div class="t"><i style="width:${Math.max(0.6,c[1]/sm*100).toFixed(1)}%;--c:var(${c[1]>3000?'--find':'--met3'})"></i></div><div class="v">${c[1].toLocaleString('en-US')}</div></div>`).join('');
 const cells=[["edfxtp_1","enable flip-flop (memory bits)",40970,"--met1"],["mux4_2","4:1 mux (memory read)",18210,"--met2"],["dfrtp_1","reset flip-flop (pipeline)",1300,"--diff"]];
 const mx=Math.max(...cells.map(c=>c[2]));
 document.getElementById('bars').innerHTML=cells.map(c=>
  `<div class="bar"><div class="n">${c[0]}<span>${c[1]}</span></div><div class="t"><i style="width:${(c[2]/mx*100).toFixed(1)}%;--c:var(${c[3]})"></i></div><div class="v">${c[2].toLocaleString('en-US')}</div></div>`).join('');
 
-const K={pass:"pass",find:"stopped",inv:"withdrawn",ana:"analysis",arc:"archive",run:"in progress",open:"mixed result"};
+const K={pass:"pass",find:"stopped",inv:"withdrawn",ana:"analysis",arc:"archive",run:"in progress",open:"mixed result",neg:"negative result"};
 const E={rtl:"RTL edit",test:"test edit",cfg:"config edit",cp:"RTL copy"};
 const chapters=[
  {no:"Chapter 1",t:"A copy to work on",m:"Original repository never touched",s:[
@@ -340,10 +365,14 @@ const chapters=[
  {no:"Chapter 8",t:"To a GDS, with one open check",m:"Magic DRC: 13,628,038 errors, all inside the SRAM macro areas",g:1,s:[
   ["S25","—","Gate 5 reading","ana",[],"Read-only study of the steps after routing: extraction, timing, antenna, GDS, DRC and LVS. Kept as evidence with S26.","notes only"],
   ["S26","ff6b5bd","Gate 5a: extracted timing","pass",["cfg"],"Resumed from the S24 routing state without running it again, so S24 stays untouched. With real wire parasitics the setup slack fell from the +18.1 ns estimate to +13.6 ns. Hold is +0.138 ns and nothing violates. 10 nets still break antenna rules, and the flow does not stop on that.","typical corner only · power 5.34 mW · IR drop 0.02 % (rough: supply locations not set)"],
-  ["S27","89b2a77","Gate 5b: GDS, DRC, LVS","open",["cfg"],"The GDS was written (57 MB, 11 MB compressed in the repo). LVS passes, with the macros compared as black boxes (a reading of the log, unverified). KLayout DRC, XOR and illegal-overlap checks all report 0. Magic DRC reports 13,628,038 errors. Every one sits inside the three macro areas and none outside, but the cause is unproven. 3,209 max-slew and 207 max-cap violations are not examined yet.","Magic first rule seen: N-tap contact width (licon.1) · unknown-layer messages for SRAM cells · antenna 10 nets"]]}];
+  ["S27","89b2a77","Gate 5b: GDS, DRC, LVS","open",["cfg"],"The GDS was written (57 MB, 11 MB compressed in the repo). LVS passes, with the macros compared as black boxes (a reading of the log, unverified). KLayout DRC, XOR and illegal-overlap checks all report 0. Magic DRC reports 13,628,038 errors. Every one sits inside the three macro areas and none outside, but the cause is unproven. 3,209 max-slew and 207 max-cap violations were not examined at that point (see S29).","Magic first rule seen: N-tap contact width (licon.1) · unknown-layer messages for SRAM cells · antenna 10 nets"]]},
+ {no:"Chapter 9",t:"Reading the open points",m:"3,209 slew · 207 cap · 85 fanout violations after detailed routing",s:[
+  ["S28","3c7fa38","Gate 5c: DRC with macros as black boxes","pass",["cfg"],"Magic DRC rerun on the S27 GDS, with the three macros loaded as abstract views instead of their interiors. It found no errors, where S27 had 13,628,038, all inside the macro boxes. The macros themselves are not checked here and are assumed verified by their maker, so this is not a whole-chip DRC pass. Whether the 13.6 million were real or Magic rules meeting SRAM bit cells is unproven. The log also holds many 'Error while reading cell' lines, not read in full.","Magic DRC count 0 · 3 min 3 s · macros not checked"],
+  ["S29","2147d87","Violation reading","ana",[],"Reading only, no flow run. Of 3,501 violation lines, 88 are on macro pins. The worst net is routed about five times longer than the distance between its two cells. The post-global-routing repair was off in S24, with its effect untested.","likely cause: long wire detours (unproven) · notes only"],
+  ["S30","2966195","Post-routing repair switched on","neg",["cfg"],"The S24 flow rerun from global routing with the repair step on, one change only. It changed almost nothing, and the run was stopped by its 2-hour timeout during detailed routing. There is no final result. The S24 state is untouched.","slew 192 → 183 (mid-flow) · stopped at 2 h in detailed routing · not finished"]]}];
 document.getElementById('chapters').innerHTML=chapters.map(c=>
  `<div class="chap"><div><div class="no">${c.no}</div><h3>${c.t}</h3><div class="msg">${c.m}</div></div><div>${
-  c.g?`<div class="gates"><div class="g ok"><div class="gn">Gate 1</div><div class="gt">Simulation</div><div class="gs">pass · S16, S17</div></div><div class="g ok"><div class="gn">Gate 2</div><div class="gt">Synthesis</div><div class="gs">pass · S18</div></div><div class="g ok"><div class="gn">Gate 3</div><div class="gt">Placement</div><div class="gs">pass · S22</div></div><div class="g ok"><div class="gn">Gate 4</div><div class="gt">Clock tree, routing</div><div class="gs">pass · S24</div></div><div class="g op"><div class="gn">Gate 5</div><div class="gt">Signoff checks</div><div class="gs">LVS pass · Magic DRC open · S26, S27</div></div></div>`:''}${
+  c.g?`<div class="gates"><div class="g ok"><div class="gn">Gate 1</div><div class="gt">Simulation</div><div class="gs">pass · S16, S17</div></div><div class="g ok"><div class="gn">Gate 2</div><div class="gt">Synthesis</div><div class="gs">pass · S18</div></div><div class="g ok"><div class="gn">Gate 3</div><div class="gt">Placement</div><div class="gs">pass · S22</div></div><div class="g ok"><div class="gn">Gate 4</div><div class="gt">Clock tree, routing</div><div class="gs">pass · S24</div></div><div class="g op"><div class="gn">Gate 5</div><div class="gt">Signoff checks</div><div class="gs">LVS pass · DRC 0 outside macros · slew open · S26 to S30</div></div></div>`:''}${
   c.s.map(s=>`<div class="st" id="${s[0]}"><div class="tag">${s[0]}<span>${s[1]}</span></div><div><div class="hd"><span class="ti">${s[2]}</span><span class="k ${s[3]}">${K[s[3]]}</span>${s[4].map(e=>`<span class="k ${e}">${E[e]}</span>`).join('')}</div><p>${s[5]}</p><div class="ev">${s[6]}</div></div></div>`).join('')
  }</div></div>`).join('');
 
@@ -366,6 +395,9 @@ const traps=[
  ["The flow keeps going past failing checks","In S27 the DRC errors were deferred and reported at the end, so the run looked finished while one check had failed.","S27"],
  ["Magic checks the macro interiors too","From the tool code, DRC runs on the whole GDS, SRAM cells included. All 13.6 million errors are in the macros. Whether that is the cause is unproven.","S27"],
  ["A DRC run can fill the machine","Magic and the flow held 4.5 to 4.9 GB of the VM's 5.9 GB. The browser froze; the run continued.","S27"],
+ ["A DRC can be run with the macros as black boxes","S28 loads the macros as abstract views, which removes the 13.6 million errors. It also means the macros are not checked.","S28"],
+ ["A repair step can do almost nothing","Switching on the post-global-routing repair moved slew violations from 192 to 183, and the final count is unknown.","S30"],
+ ["A timeout ends a run without a result","The 2-hour limit stopped S30 in detailed routing, where S24 had needed about 15 iterations and this one was at its 29th.","S30"],
  ["A run folder is not a report","The S10 run folder is 2.8 GB. Only its small reports are kept in the repo, and each state folder ignores its runs/ folder.","S12, S18"]];
 document.getElementById('traps').innerHTML=traps.map(r=>`<li><b>${r[0]}<em>${r[2]}</em></b><span>${r[1]}</span></li>`).join('');
 
@@ -377,16 +409,17 @@ const rules=[
  ["Every RTL edit is re-verified","S04 and S08 each re-ran all 29 tests; the logs are identical to S01."],
  ["Wrong numbers are withdrawn, not hidden","S05 ran on the wrong PDK, is marked so, and is replaced by S06."],
  ["Resume instead of rerun","S26 and S27 continued from the saved end state of the earlier run, so the earlier state stays exactly as it was."],
- ["Big changes go through gates, on copies","The SRAM work passes simulation, synthesis and placement before the full flow, and never touches the original RTL (S16 to S27)."]];
+ ["One change at a time, even for a fix","S30 switched on a single setting and nothing else, so its effect, or its absence, is readable."],
+ ["Big changes go through gates, on copies","The SRAM work passes simulation, synthesis and placement before the full flow, and never touches the original RTL (S16 to S30)."]];
 document.getElementById('rules').innerHTML=rules.map(r=>`<li><b>${r[0]}</b><span>${r[1]}</span></li>`).join('');
 const scope=[
  ["JAL and JALR jumps: future scope","Their wires are tied off in S08 so the flow can run."],
  ["Clock: 50 ns (20 MHz) for now","It will be raised later, in separate states."],
  ["Full speed, no stall","With SRAM macros the author chose full speed over a simpler design that stalls (S15)."],
- ["Memories: flip-flops stopped at routing, SRAM reached a GDS","The flip-flop design was measured through S10. The SRAM design has a GDS (S27), with signoff not complete."],
+ ["Memories: flip-flops stopped at routing, SRAM reached a GDS","The flip-flop design was measured through S10. The SRAM design has a GDS (S27), with signoff not complete (S28 to S30)."],
  ["Die size and macro positions: a first guess","1520 × 1020 µm and fixed positions were chosen to get through placement. They are open to change."],
  ["Typical corner only for the SRAM runs","The macros ship timing for that corner alone, so the other eight corners are not checked."],
- ["Signoff is not complete","Magic DRC is open, 10 nets break antenna rules, and the slew and cap violations are not examined. Timing was checked at one corner."],
+ ["Signoff is not complete","3,209 slew, 207 cap and 85 fanout violations remain after detailed routing, 10 nets break antenna rules, DRC did not check the macros, and LVS ran without the macro netlists. Timing was checked at one corner."],
  ["Simulator: Icarus","The original verification was in Vivado; this record uses Icarus only."]];
 document.getElementById('scope').innerHTML=scope.map(r=>`<li><b>${r[0]}</b><span>${r[1]}</span></li>`).join('');
 }
